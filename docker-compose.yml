@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16
+    container_name: mini-sns-postgres
+    environment:
+      POSTGRES_USER: mini_sns_user
+      POSTGRES_PASSWORD: mini_sns_password
+      POSTGRES_DB: mini_sns_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - mini_sns_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  mini_sns_postgres_data:
