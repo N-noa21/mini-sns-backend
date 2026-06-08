@@ -1,5 +1,6 @@
 import {Router} from "express";
 import {prisma} from "../lib/prisma";
+import { requireAuth } from "../middleware/requireAuth";
 
 export const postsRouter = Router();
 
@@ -38,11 +39,11 @@ postsRouter.get("/:id",async (req,res) => {
     return res.json(post);
 })
 
-postsRouter.post("/",async (req, res) => {
-    const {userId, content} = req.body;
+postsRouter.post("/",requireAuth,async (req, res) => {
+    const {content} = req.body;
 
-    if (typeof userId !== "number") {
-        return res.status(400).json({error: "userId is required"});
+    if(!req.user) {
+        return res.status(401).json({error:"unauthorized"});
     }
 
     if (typeof content !== "string" || content.length === 0) {
@@ -52,7 +53,7 @@ postsRouter.post("/",async (req, res) => {
     try {
         const post = await prisma.post.create({
             data: {
-                userId,
+                userId : req.user.id,
                 content,
             },
         });
@@ -63,7 +64,7 @@ postsRouter.post("/",async (req, res) => {
     }
 });
 
-postsRouter.delete("/:id",async (req,res) => {
+postsRouter.delete("/:id",requireAuth,async (req,res) => {
     const id = Number(req.params.id);
 
     if(Number.isNaN(id)) {
@@ -80,6 +81,13 @@ postsRouter.delete("/:id",async (req,res) => {
         return res.status(404).json({error:"post not found"});
     }
 
+    if (!req.user) {
+        return res.status(401).json({error:"unauthorized"});
+    }
+
+    if (post.userId !== req.user.id) {
+        return res.status(403).json({error:"forbidden"});
+    }
     await prisma.post.delete({
         where: {
             id,
@@ -89,10 +97,10 @@ postsRouter.delete("/:id",async (req,res) => {
     return res.status(204).send();
 });
 
-postsRouter.patch("/:id", async (req,res) => {
+postsRouter.patch("/:id",requireAuth, async (req,res) => {
     const id = Number(req.params.id);
 
-    if (!Number.isNaN(id)) {
+    if (Number.isNaN(id)) {
         return res.status(400).json({error:"invalid id"}); 
     }
 
@@ -111,6 +119,15 @@ postsRouter.patch("/:id", async (req,res) => {
     if (!post) {
         return res.status(404).json({error:"post not found"});
     }
+
+    if (!req.user) {
+        return res.status(401).json({error:"unauthorized"});
+    }
+
+    if (post.userId !== req.user.id) {
+        return res.status(403).json({error:"forbidden"});
+    }
+
 
     const updatedPost = await prisma.post.update({
         where: {

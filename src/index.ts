@@ -1,6 +1,6 @@
 import express from "express";
 import { postsRouter } from "./routes/posts";
-import { usersRouter } from "./routes/users";
+import { authRouter } from "./routes/auth";
 
 const app = express();
 const port = 3000;
@@ -11,8 +11,8 @@ app.get("/health",(_req,res) => {
     res.json({status:"ok"});
 });
 
-app.use("/users",usersRouter);
 app.use("/posts",postsRouter);
+app.use("/auth",authRouter);
 
 app.listen(port,() => {
     console.log(`Server is running on http://localhost:${port}`);
