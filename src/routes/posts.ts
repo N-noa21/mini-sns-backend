@@ -89,5 +89,40 @@ postsRouter.delete("/:id",async (req,res) => {
     return res.status(204).send();
 });
 
+postsRouter.patch("/:id", async (req,res) => {
+    const id = Number(req.params.id);
 
+    if (!Number.isNaN(id)) {
+        return res.status(400).json({error:"invalid id"}); 
+    }
 
+    const {content} = req.body;
+
+    if (typeof content !== "string" || content.length === 0) {
+        return res.status(400).json({error:"content is required"});
+    }
+
+    const post = await prisma.post.findUnique({
+        where: {
+            id,
+        },
+    });
+
+    if (!post) {
+        return res.status(404).json({error:"post not found"});
+    }
+
+    const updatedPost = await prisma.post.update({
+        where: {
+            id,
+        },
+        data: {
+            content,
+        },
+        include: {
+            user: true,
+        },
+    });
+
+    return res.json(updatedPost);
+});
