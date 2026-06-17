@@ -4,16 +4,27 @@ import { requireAuth } from "../middleware/requireAuth";
 
 export const timelineRouter = Router();
 
-timelineRouter.get("/",requireAuth, async (req,res) => {
+timelineRouter.get("/",requireAuth,async (req,res) => {
     const userId = req.user!.id;
+
+    const limit = Number(req.query.limit ?? 20);
+    const cursor = req.query.cursor ? Number(req.query.cursor) : undefined;
+
+    if (Number.isNaN(limit) || limit <= 0 || limit > 50) {
+        return res.status(400).json({error:"invalid limit"});
+    }
+
+    if (cursor !== undefined && Number.isNaN(cursor)) {
+        return res.status(400).json({error:"invalid cursor"});
+    }
 
     try {
         const follows = await prisma.follow.findMany({
             where: {
-                followerId: userId,
+                followerId:userId,
             },
             select: {
-                followingId: true,
+                followingId:true,
             },
         });
 
@@ -22,18 +33,26 @@ timelineRouter.get("/",requireAuth, async (req,res) => {
         const posts = await prisma.post.findMany({
             where: {
                 userId: {
-                    in: [userId, ...followingIds],
+                    in: [userId,...followingIds],
                 },
+                ...(cursor !== undefined ? 
+                    {
+                        id: {
+                            lt:cursor,
+                        },
+                    }
+                 : {}),
             },
+            take: limit,
             orderBy: {
-                createdAt: "desc",
+                id: "desc",
             },
             include: {
                 user: {
                     select: {
                         id: true,
                         name: true,
-                        email: true,
+                        email:true,
                     },
                 },
                 _count: {
@@ -61,13 +80,19 @@ timelineRouter.get("/",requireAuth, async (req,res) => {
             likedPosts.map((like) => like.postId)
         );
 
-        const postsWithIsLikedByMe = posts.map((post) => ({
+        const items = posts.map((post) => ({
             ...post,
             isLikedByMe: likedPostIdSet.has(post.id),
         }));
-        return res.json(postsWithIsLikedByMe); 
-    }
-    catch (error) {
+
+        const nextCursor = items.length > 0 ? items[items.length - 1].id : null;
+
+        return res.json({
+            items,
+            nextCursor,
+        });
+    } catch (error) {
+        console.error(error);
         return res.status(500).json({error:"failed to fetch timeline"});
     }
 });
